@@ -137,3 +137,6 @@ target_sources_ifdef(CONFIG_LV_USE_DEMO_RENDER app PRIVATE
     ${LVGL_DIR}/demos/render/assets/img_render_lvgl_logo_rgb565_swapped.c
     ${LVGL_DIR}/demos/render/assets/img_render_lvgl_logo_l8.c
 )
+
+# Optional board specific build settings
+include(${CMAKE_CURRENT_SOURCE_DIR}/boards/${NORMALIZED_BOARD_TARGET}.cmake OPTIONAL)

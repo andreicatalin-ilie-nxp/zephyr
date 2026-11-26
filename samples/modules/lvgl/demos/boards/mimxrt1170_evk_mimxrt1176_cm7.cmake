@@ -1,0 +1,55 @@
+# Copyright 2026 NXP
+# SPDX-License-Identifier: Apache-2.0
+#
+# i.MX RT1170 EVK (CM7): execute the graphics code from on-chip RAM instead
+# of in place from the QSPI flash.
+#
+# - ITCM (zero wait state): the per draw call hot paths, i.e. the LVGL
+#   VG-Lite draw unit, the LVGL SW blend routines and the VG-Lite driver.
+#   This is the same split as the MCUXpresso SDK LVGL benchmark.
+# - OCRAM1: the rest of the application (including the LVGL demos), LVGL
+#   and the kernel.
+# - OCRAM2 / OCRAM1 (rodata): the demo image assets and font bitmaps.
+#
+# The relocation is enabled with CONFIG_CODE_DATA_RELOCATION=y in the board
+# configuration file. NOKEEP lets the linker drop unused functions, so only
+# code that is really linked uses on-chip RAM.
+
+if(CONFIG_CODE_DATA_RELOCATION)
+  set(LVGL_SRC ${ZEPHYR_LVGL_MODULE_DIR}/src)
+
+  if(TARGET modules__lvgl)
+    file(GLOB lvgl_itcm_sources
+      ${LVGL_SRC}/draw/vg_lite/*.c
+      ${LVGL_SRC}/draw/sw/blend/*.c
+    )
+    zephyr_code_relocate(FILES ${lvgl_itcm_sources} LOCATION ITCM_TEXT NOKEEP)
+  endif()
+
+  if(TARGET vglite)
+    zephyr_code_relocate(LIBRARY vglite LOCATION ITCM_TEXT NOKEEP)
+  endif()
+
+  foreach(gfx_target app modules__lvgl kernel)
+    if(TARGET ${gfx_target})
+      zephyr_code_relocate(LIBRARY ${gfx_target} LOCATION OCRAM1_TEXT NOKEEP)
+    endif()
+  endforeach()
+
+  # Demo assets (image pixels, font glyph bitmaps and kerning tables): the
+  # CPU and the GPU read them on every frame, so copy them to on-chip RAM
+  # instead of fetching them from the QSPI flash. The benchmark assets fill
+  # most of OCRAM2, the widgets demo images go to the free part of OCRAM1.
+  # The _32 suffix replaces the default MPU_ALIGN() of relocated rodata
+  # (power-of-two size and start, which does not fit) by a 32 byte
+  # alignment: the OCRAM banks are covered by static MPU regions anyway.
+  set(LVGL_DEMOS ${ZEPHYR_LVGL_MODULE_DIR}/demos)
+  if(CONFIG_LV_USE_DEMO_BENCHMARK)
+    file(GLOB benchmark_assets ${LVGL_DEMOS}/benchmark/assets/*.c)
+    zephyr_code_relocate(FILES ${benchmark_assets} LOCATION OCRAM2_RODATA_32 NOKEEP)
+  endif()
+  if(CONFIG_LV_USE_DEMO_WIDGETS)
+    file(GLOB widgets_assets ${LVGL_DEMOS}/widgets/assets/*.c)
+    zephyr_code_relocate(FILES ${widgets_assets} LOCATION OCRAM1_RODATA_32 NOKEEP)
+  endif()
+endif()
