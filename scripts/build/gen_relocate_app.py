@@ -580,6 +580,15 @@ def get_obj_filename(all_obj_files, filename):
     # get the object file name which is almost always pended with .obj
     obj_filename = filename.split("/")[-1] + ".obj"
 
+    # Prefer an exact match on the full source path: CMake places the object
+    # of an absolute source at <target>.dir/<source path>.obj. This avoids
+    # picking a same-named object from another library (e.g. two different
+    # VGLite/vg_lite.c files built by two targets).
+    full_suffix = Path(filename).as_posix().lstrip("/") + ".obj"
+    for obj_file in all_obj_files:
+        if obj_file.as_posix().endswith("/" + full_suffix):
+            return str(obj_file)
+
     for obj_file in all_obj_files:
         if obj_file.name == obj_filename and filename.split("/")[-2] in obj_file.parent.name:
             return str(obj_file)

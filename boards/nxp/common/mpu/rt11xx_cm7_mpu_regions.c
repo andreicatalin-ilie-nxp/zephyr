@@ -43,6 +43,26 @@
 	{(NORMAL_OUTER_INNER_NON_CACHEABLE_NON_SHAREABLE | P_RW_U_NA_Msk | (size))}
 
 /*
+ * OCRAM1 and OCRAM2 can hold code relocated with
+ * zephyr_code_relocate(... OCRAM1_TEXT / OCRAM2_TEXT). With CONFIG_XIP=y the
+ * generic RAM attributes set XN, which would fault on the first instruction
+ * fetch from these banks. When code relocation is enabled, map both banks as
+ * cacheable RAM with XN left clear. Their sizes are not changed.
+ */
+#if defined(CONFIG_CODE_DATA_RELOCATION)
+#ifdef CONFIG_ARM_MPU_SRAM_WRITE_THROUGH
+#define REGION_OCRAM_CODE_ATTR(size)                                                  \
+	{(NORMAL_OUTER_INNER_WRITE_THROUGH_NON_SHAREABLE | P_RW_U_NA_Msk | (size))}
+#else
+#define REGION_OCRAM_CODE_ATTR(size)                                                  \
+	{(NORMAL_OUTER_INNER_WRITE_BACK_WRITE_READ_ALLOCATE_NON_SHAREABLE |           \
+	  P_RW_U_NA_Msk | (size))}
+#endif
+#else
+#define REGION_OCRAM_CODE_ATTR(size)  ARM_MPU_SRAM_REGION_ATTR(size)
+#endif
+
+/*
  * An ARMv7-M MPU region must have a power-of-two size that is at least the
  * minimum region size, and a base address aligned to that size. Check the
  * raw devicetree bytes at build time so a bad reg (e.g. a board revision
@@ -166,16 +186,16 @@ static const struct arm_mpu_region mpu_regions[] = {
 
 #if DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(ocram1))
 	MPU_REGION_ENTRY("OCRAM1_LOW", REGION_OCRAM1_BASE_ADDRESS,
-			 ARM_MPU_SRAM_REGION_ATTR(REGION_OCRAM1_HALF_SIZE)),
+			 REGION_OCRAM_CODE_ATTR(REGION_OCRAM1_HALF_SIZE)),
 	MPU_REGION_ENTRY("OCRAM1_HIGH", REGION_OCRAM1_BASE_ADDRESS + OCRAM1_HALF_SIZE,
-			 ARM_MPU_SRAM_REGION_ATTR(REGION_OCRAM1_HALF_SIZE)),
+			 REGION_OCRAM_CODE_ATTR(REGION_OCRAM1_HALF_SIZE)),
 #endif
 
 #if DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(ocram2))
 	MPU_REGION_ENTRY("OCRAM2_LOW", REGION_OCRAM2_BASE_ADDRESS,
-			 ARM_MPU_SRAM_REGION_ATTR(REGION_OCRAM2_HALF_SIZE)),
+			 REGION_OCRAM_CODE_ATTR(REGION_OCRAM2_HALF_SIZE)),
 	MPU_REGION_ENTRY("OCRAM2_HIGH", REGION_OCRAM2_BASE_ADDRESS + OCRAM2_HALF_SIZE,
-			 ARM_MPU_SRAM_REGION_ATTR(REGION_OCRAM2_HALF_SIZE)),
+			 REGION_OCRAM_CODE_ATTR(REGION_OCRAM2_HALF_SIZE)),
 #endif
 
 #if DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(sdram0))
