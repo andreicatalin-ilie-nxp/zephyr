@@ -78,4 +78,23 @@ configdefault CPU_LOAD
 configdefault LV_Z_POINTER_FROM_CHOSEN_TOUCH
 	default n if LV_Z_DEMO_KEYPAD_AND_ENCODER
 
+# Size the eLCDIF driver framebuffers like the LVGL draw buffers:
+# width x height of the zephyr,display node x LVGL bits per pixel.
+# LV_Z_BITS_PER_PIXEL = 0 means the LVGL color depth is used.
+LV_DEMO_DISPLAY_CHOSEN := zephyr,display
+LV_DEMO_DISPLAY_PATH := $(dt_chosen_path,$(LV_DEMO_DISPLAY_CHOSEN))
+LV_DEMO_DISPLAY_PIXELS := $(mul,$(dt_node_int_prop_int,$(LV_DEMO_DISPLAY_PATH),width),$(dt_node_int_prop_int,$(LV_DEMO_DISPLAY_PATH),height))
+
+if DISPLAY_MCUX_ELCDIF && $(dt_chosen_enabled,$(LV_DEMO_DISPLAY_CHOSEN))
+
+configdefault MCUX_ELCDIF_FB_SIZE
+	default $(mul,$(LV_DEMO_DISPLAY_PIXELS),4) if LV_Z_BITS_PER_PIXEL = 32 || \
+		(LV_Z_BITS_PER_PIXEL = 0 && LV_COLOR_DEPTH = 32)
+	default $(mul,$(LV_DEMO_DISPLAY_PIXELS),3) if LV_Z_BITS_PER_PIXEL = 24 || \
+		(LV_Z_BITS_PER_PIXEL = 0 && LV_COLOR_DEPTH = 24)
+	default $(mul,$(LV_DEMO_DISPLAY_PIXELS),2) if LV_Z_BITS_PER_PIXEL = 16 || \
+		(LV_Z_BITS_PER_PIXEL = 0 && LV_COLOR_DEPTH = 16)
+
+endif
+
 source "Kconfig.zephyr"
