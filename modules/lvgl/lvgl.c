@@ -143,6 +143,10 @@ static uint8_t *buf0_p[DT_ZEPHYR_DISPLAYS_COUNT] = {NULL};
 static uint8_t *buf1_p[DT_ZEPHYR_DISPLAYS_COUNT] = {NULL};
 #endif
 
+#ifdef CONFIG_LV_Z_TRIPLE_VDB
+static uint8_t *buf2_p[DT_ZEPHYR_DISPLAYS_COUNT] = {NULL};
+#endif
+
 #if ALLOC_MONOCHROME_CONV_BUFFER
 static uint8_t *mono_vtile_buf_p[DT_ZEPHYR_DISPLAYS_COUNT] = {NULL};
 #endif
@@ -169,6 +173,11 @@ static uint8_t *mono_vtile_buf_p[DT_ZEPHYR_DISPLAYS_COUNT] = {NULL};
 	LV_BUF_SECTION __aligned(CONFIG_LV_Z_VDB_ALIGN);					\
 	))											\
 												\
+	IF_ENABLED(CONFIG_LV_Z_TRIPLE_VDB, (							\
+	static DISPLAY_BUFFER_ALIGN(LV_DRAW_BUF_ALIGN) uint8_t buf2_##n[BUFFER_SIZE(n)]		\
+	LV_BUF_SECTION __aligned(CONFIG_LV_Z_VDB_ALIGN);					\
+	))											\
+												\
 	IF_ENABLED(ALLOC_MONOCHROME_CONV_BUFFER, (						\
 	static uint8_t mono_vtile_buf_##n[BUFFER_SIZE(n)]					\
 	LV_BUF_SECTION __aligned(CONFIG_LV_Z_VDB_ALIGN);					\
@@ -180,10 +189,44 @@ FOR_EACH(LV_BUFFERS_DEFINE, (), LV_DISPLAYS_IDX_LIST);
 	disp_buf_size[n] = (uint32_t)BUFFER_SIZE(n);                                               \
 	buf0_p[n] = buf0_##n;                                                                      \
 	IF_ENABLED(CONFIG_LV_Z_DOUBLE_VDB, (buf1_p[n] = buf1_##n;))                                \
+	IF_ENABLED(CONFIG_LV_Z_TRIPLE_VDB, (buf2_p[n] = buf2_##n;))                                \
 	IF_ENABLED(ALLOC_MONOCHROME_CONV_BUFFER, (mono_vtile_buf_p[n] = mono_vtile_buf_##n;))
 /* clang-format on */
 
 #endif /* CONFIG_LV_Z_BUFFER_ALLOC_STATIC */
+
+#ifdef CONFIG_LV_Z_TRIPLE_VDB
+/* Draw buffer descriptors of the third rendering buffers. LVGL keeps a
+ * pointer to them, so they must live as long as the displays.
+ */
+static lv_draw_buf_t buf2_dsc[DT_ZEPHYR_DISPLAYS_COUNT];
+
+/* Add the third rendering buffer to a display. Must be called after
+ * lv_display_set_buffers(): the third buffer uses the same size, color
+ * format and stride as the first one.
+ */
+static int lvgl_set_3rd_rendering_buffer(lv_display_t *display, int disp_idx, void *buf,
+					 uint32_t buf_size)
+{
+	const lv_draw_buf_t *buf_1 = lv_display_get_buf_active(display);
+	lv_result_t res;
+
+	if (buf_1 == NULL) {
+		LOG_ERR("Display %d has no rendering buffers", disp_idx);
+		return -EINVAL;
+	}
+
+	res = lv_draw_buf_init(&buf2_dsc[disp_idx], buf_1->header.w, buf_1->header.h,
+			       buf_1->header.cf, buf_1->header.stride, buf, buf_size);
+	if (res != LV_RESULT_OK) {
+		LOG_ERR("Failed to init the third rendering buffer of display %d", disp_idx);
+		return -EINVAL;
+	}
+
+	lv_display_set_3rd_draw_buffer(display, &buf2_dsc[disp_idx]);
+	return 0;
+}
+#endif /* CONFIG_LV_Z_TRIPLE_VDB */
 
 #if LV_USE_LOG
 static void lvgl_log(lv_log_level_t level, const char *buf)
@@ -217,7 +260,7 @@ static void lvgl_log(lv_log_level_t level, const char *buf)
 
 #ifdef CONFIG_LV_Z_BUFFER_ALLOC_STATIC
 
-static void lvgl_allocate_rendering_buffers_static(lv_display_t *display, int disp_idx)
+static int lvgl_allocate_rendering_buffers_static(lv_display_t *display, int disp_idx)
 {
 #ifdef CONFIG_LV_Z_DOUBLE_VDB
 	lv_display_set_buffers(display, buf0_p[disp_idx], buf1_p[disp_idx], disp_buf_size[disp_idx],
@@ -227,20 +270,31 @@ static void lvgl_allocate_rendering_buffers_static(lv_display_t *display, int di
 			       RENDER_MODE);
 #endif /* CONFIG_LV_Z_DOUBLE_VDB */
 
+#ifdef CONFIG_LV_Z_TRIPLE_VDB
+	int err = lvgl_set_3rd_rendering_buffer(display, disp_idx, buf2_p[disp_idx],
+						disp_buf_size[disp_idx]);
+
+	if (err < 0) {
+		return err;
+	}
+#endif /* CONFIG_LV_Z_TRIPLE_VDB */
+
 #if ALLOC_MONOCHROME_CONV_BUFFER
 	struct lvgl_disp_data *data = (struct lvgl_disp_data *)lv_display_get_user_data(display);
 
 	data->mono_conv_buf = mono_vtile_buf_p[disp_idx];
 	data->mono_conv_buf_size = disp_buf_size[disp_idx];
 #endif
+	return 0;
 }
 
 #else
 
-static int lvgl_allocate_rendering_buffers(lv_display_t *display)
+static int lvgl_allocate_rendering_buffers(lv_display_t *display, int disp_idx)
 {
 	void *buf0 = NULL;
 	void *buf1 = NULL;
+	void *buf2 = NULL;
 	uint32_t buf_nbr_pixels;
 	uint32_t buf_size;
 	struct lvgl_disp_data *data = (struct lvgl_disp_data *)lv_display_get_user_data(display);
@@ -291,12 +345,23 @@ static int lvgl_allocate_rendering_buffers(lv_display_t *display)
 	}
 #endif
 
+#ifdef CONFIG_LV_Z_TRIPLE_VDB
+	buf2 = lv_malloc(buf_size);
+	if (buf2 == NULL) {
+		lv_free(buf0);
+		lv_free(buf1);
+		LOG_ERR("Failed to allocate memory for rendering buffer");
+		return -ENOMEM;
+	}
+#endif
+
 #if ALLOC_MONOCHROME_CONV_BUFFER
 	void *vtile_buf = lv_malloc(buf_size);
 
 	if (vtile_buf == NULL) {
 		lv_free(buf0);
 		lv_free(buf1);
+		lv_free(buf2);
 		LOG_ERR("Failed to allocate memory for vtile buffer");
 		return -ENOMEM;
 	}
@@ -305,7 +370,18 @@ static int lvgl_allocate_rendering_buffers(lv_display_t *display)
 #endif /* ALLOC_MONOCHROME_CONV_BUFFER */
 
 	lv_display_set_buffers(display, buf0, buf1, buf_size, RENDER_MODE);
+
+#ifdef CONFIG_LV_Z_TRIPLE_VDB
+	int err = lvgl_set_3rd_rendering_buffer(display, disp_idx, buf2, buf_size);
+
+	if (err < 0) {
+		lv_free(buf2);
+	}
+	return err;
+#else
+	ARG_UNUSED(disp_idx);
 	return 0;
+#endif /* CONFIG_LV_Z_TRIPLE_VDB */
 }
 #endif /* CONFIG_LV_Z_BUFFER_ALLOC_STATIC */
 
@@ -488,13 +564,13 @@ int lvgl_init(void)
 		}
 
 #ifdef CONFIG_LV_Z_BUFFER_ALLOC_STATIC
-		lvgl_allocate_rendering_buffers_static(lv_displays[i], i);
+		err = lvgl_allocate_rendering_buffers_static(lv_displays[i], i);
 #else
-		err = lvgl_allocate_rendering_buffers(lv_displays[i]);
+		err = lvgl_allocate_rendering_buffers(lv_displays[i], i);
+#endif
 		if (err < 0) {
 			return err;
 		}
-#endif
 	}
 
 	err = lvgl_init_input_devices();
