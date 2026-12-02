@@ -106,6 +106,19 @@ config LV_Z_DOUBLE_VDB
 	help
 	  Use two buffers to render and flush data in parallel
 
+config LV_Z_TRIPLE_VDB
+	bool "Use three rendering buffers"
+	depends on LV_Z_DOUBLE_VDB
+	help
+	  Add a third rendering buffer. LVGL then uses the buffers in turn,
+	  so it always has a free buffer to render into: one buffer is shown
+	  by the display, one waits to be shown and the third is rendered.
+	  Use this with a display driver that shows the LVGL buffer directly,
+	  without copying it (for example full refresh mode on a display
+	  controller that scans out the buffer). With two buffers and the
+	  flush thread, LVGL can start to render into the buffer that is still
+	  shown, which causes tearing and flicker.
+
 choice LV_Z_RENDERING_MODE
 	prompt "Rendering Mode"
 	default LV_Z_PARTIAL_REFRESH
