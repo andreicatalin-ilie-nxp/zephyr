@@ -54,7 +54,12 @@ atomic_t _cpus_active;
 #endif
 
 /* init/main and idle threads */
+#ifdef CONFIG_MIMXRT1170_EVK_KERNEL_STACKS_IN_DTCM
+/* Main stack in the DTCM (not cached, not shared with other bus masters) */
+Z_KERNEL_STACK_DEFINE_IN(z_main_stack, CONFIG_MAIN_STACK_SIZE, __dtcm_noinit_section);
+#else
 K_THREAD_STACK_DEFINE(z_main_stack, CONFIG_MAIN_STACK_SIZE);
+#endif
 
 #ifdef CONFIG_MULTITHREADING
 struct k_thread z_main_thread;
@@ -134,9 +139,15 @@ extern const struct init_entry __init_SMP_start[];
  * of this area is safe since interrupts are disabled until the kernel context
  * switches to the init thread.
  */
+#ifdef CONFIG_MIMXRT1170_EVK_KERNEL_STACKS_IN_DTCM
+/* Interrupt stack in the DTCM, like the main stack */
+Z_KERNEL_STACK_ARRAY_DEFINE_IN(z_interrupt_stacks, CONFIG_MP_MAX_NUM_CPUS,
+			       CONFIG_ISR_STACK_SIZE, __dtcm_noinit_section);
+#else
 K_KERNEL_STACK_ARRAY_DEFINE(z_interrupt_stacks,
 				   CONFIG_MP_MAX_NUM_CPUS,
 				   CONFIG_ISR_STACK_SIZE);
+#endif
 
 extern void idle(void *unused1, void *unused2, void *unused3);
 

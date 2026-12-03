@@ -5,3 +5,26 @@
 #
 
 source "boards/nxp/common/mpu/Kconfig"
+
+config MIMXRT1170_EVK_KERNEL_STACKS_IN_DTCM
+	bool "Main and interrupt stacks in the DTCM"
+	depends on BOARD_MIMXRT1170_EVK_MIMXRT1176_CM7
+	depends on $(dt_chosen_enabled,$(DT_CHOSEN_Z_DTCM))
+	# With user mode the main stack must stay a user capable thread stack.
+	depends on !USERSPACE
+	help
+	  Define the main thread stack (z_main_stack) and the interrupt stack
+	  (z_interrupt_stacks) in the DTCM noinit section instead of the
+	  system RAM (SDRAM by default).
+
+	  The DTCM is not cached and is not used by other bus masters (GPU,
+	  display controller, DMA), so these stacks are not affected by
+	  D-cache maintenance on the SDRAM. This is useful for applications
+	  that clean and invalidate large parts of the D-cache while
+	  interrupts are enabled, e.g. LVGL with the VG-Lite GPU. Stack
+	  accesses also get zero wait states.
+
+	  The stacks use CONFIG_MAIN_STACK_SIZE + CONFIG_ISR_STACK_SIZE bytes
+	  of DTCM (plus alignment). The DTCM is usable from reset with the
+	  default FlexRAM configuration, so the reset code can set the main
+	  stack pointer there before any initialization.
