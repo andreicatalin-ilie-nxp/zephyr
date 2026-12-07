@@ -18,6 +18,10 @@
 #include "lvgl_mem.h"
 #endif
 #include LV_STDLIB_INCLUDE
+#if CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE > 0
+#include <zephyr/linker/section_tags.h>
+#include "draw/lv_draw_buf_private.h"
+#endif
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(lvgl, CONFIG_LV_Z_LOG_LEVEL);
@@ -26,6 +30,47 @@ static lv_display_t *lv_displays[DT_ZEPHYR_DISPLAYS_COUNT];
 struct lvgl_disp_data disp_data[DT_ZEPHYR_DISPLAYS_COUNT] = {{
 	.blanking_on = false,
 }};
+
+#if CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE > 0
+static uint8_t __nocache __aligned(LV_DRAW_BUF_ALIGN)
+	lvgl_nocache_pool[CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE];
+static struct k_heap lvgl_nocache_heap;
+
+static void *lvgl_nocache_buf_malloc(size_t size, lv_color_format_t color_format)
+{
+	void *buf = k_heap_aligned_alloc(&lvgl_nocache_heap, LV_DRAW_BUF_ALIGN, size, K_NO_WAIT);
+
+	ARG_UNUSED(color_format);
+
+	/* Pool full: fall back to the LVGL heap, like the default handler. */
+	return (buf != NULL) ? buf : lv_malloc(size + LV_DRAW_BUF_ALIGN - 1);
+}
+
+static void lvgl_nocache_buf_free(void *buf)
+{
+	uint8_t *p = buf;
+
+	if ((p >= lvgl_nocache_pool) && (p < lvgl_nocache_pool + sizeof(lvgl_nocache_pool))) {
+		k_heap_free(&lvgl_nocache_heap, buf);
+	} else {
+		lv_free(buf);
+	}
+}
+
+static void lvgl_nocache_set_handlers(lv_draw_buf_handlers_t *handlers)
+{
+	handlers->buf_malloc_cb = lvgl_nocache_buf_malloc;
+	handlers->buf_free_cb = lvgl_nocache_buf_free;
+}
+
+static void lvgl_draw_buf_nocache_init(void)
+{
+	k_heap_init(&lvgl_nocache_heap, lvgl_nocache_pool, sizeof(lvgl_nocache_pool));
+	lvgl_nocache_set_handlers(lv_draw_buf_get_handlers());
+	lvgl_nocache_set_handlers(lv_draw_buf_get_font_handlers());
+	lvgl_nocache_set_handlers(lv_draw_buf_get_image_handlers());
+}
+#endif /* CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE > 0 */
 
 #define DISPLAY_BUFFER_ALIGN(alignbytes) __aligned(alignbytes)
 
@@ -405,6 +450,10 @@ int lvgl_init(void)
 
 	lv_init();
 	lv_tick_set_cb(k_uptime_get_32);
+
+#if CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE > 0
+	lvgl_draw_buf_nocache_init();
+#endif
 
 #if LV_USE_LOG
 	lv_log_register_print_cb(lvgl_log);
