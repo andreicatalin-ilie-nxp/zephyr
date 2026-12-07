@@ -152,6 +152,13 @@ config SOC_MIMXRT7XX_PM_XIP_HANDOVER
 	  and brought back up afterwards. Auto-enabled for XIP
 	  (FLASH_MCUX_XSPI_XIP) builds with PM.
 
+config SOC_IMXRT7XX_XSPI1_CACHE_DISABLE
+	bool "Disable the XSPI1 cache (CACHE64_CTRL1)"
+	depends on !SOC_MIMXRT7XX_PM_XIP_HANDOVER
+	help
+	  Keep CACHE64_CTRL1 off, so PSRAM on XSPI1 stays coherent with
+	  DMA masters such as the GPU or LCDIF.
+
 config MCUX_CORE_SUFFIX
 	default "_cm33_core0" if SOC_MIMXRT798S_CM33_CPU0 || SOC_MIMXRT758S_CM33_CPU0 || SOC_MIMXRT735S_CM33_CPU0
 	default "_cm33_core1" if SOC_MIMXRT798S_CM33_CPU1 || SOC_MIMXRT758S_CM33_CPU1 || SOC_MIMXRT735S_CM33_CPU1

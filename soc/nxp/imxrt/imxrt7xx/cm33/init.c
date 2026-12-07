@@ -56,6 +56,27 @@ void soc_reset_hook(void)
 	SystemInit();
 }
 
+#ifdef CONFIG_SOC_IMXRT7XX_XSPI1_CACHE_DISABLE
+static int xspi1_cache_disable(void)
+{
+	/* PSRAM on XSPI1 is shared with DMA masters: write back, then keep its cache off. */
+	if ((CACHE64_CTRL1->CCR & CACHE64_CTRL_CCR_ENCACHE_MASK) != 0U) {
+		CACHE64_CTRL1->CCR |= CACHE64_CTRL_CCR_PUSHW0_MASK | CACHE64_CTRL_CCR_PUSHW1_MASK |
+				       CACHE64_CTRL_CCR_GO_MASK;
+		while ((CACHE64_CTRL1->CCR & CACHE64_CTRL_CCR_GO_MASK) != 0U) {
+		}
+		CACHE64_CTRL1->CCR &= ~(CACHE64_CTRL_CCR_PUSHW0_MASK | CACHE64_CTRL_CCR_PUSHW1_MASK |
+					 CACHE64_CTRL_CCR_ENCACHE_MASK);
+		__DSB();
+		__ISB();
+	}
+
+	return 0;
+}
+
+SYS_INIT(xspi1_cache_disable, PRE_KERNEL_1, 0);
+#endif /* CONFIG_SOC_IMXRT7XX_XSPI1_CACHE_DISABLE */
+
 #if DT_HAS_COMPAT_STATUS_OKAY(vsi_gpu_gc555)
 static int gpu_init_imxrt7xx(const struct device *dev)
 {
