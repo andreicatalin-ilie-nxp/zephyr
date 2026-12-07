@@ -258,6 +258,29 @@ Example building for :zephyr:board:`mimxrt700_evk` with VG-Lite GPU acceleration
    :gen-args: -DVGLITE_OS=zephyr -DVGLITE_PLATFORM=rt700
               -DCONFIG_LV_USE_DRAW_VG_LITE=y
 
+The ``samples/modules/lvgl/demos`` sample has a configuration for this board
+variant that renders directly into two frame buffers in PSRAM2, which the
+LCDIF scans out without a copy. It also uses these options:
+
+- :kconfig:option:`CONFIG_LV_Z_LARGE_CONST_IN_RAM` copies font glyphs and
+  images to RAM, because the GPU must not read from XIP flash.
+- :kconfig:option:`CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE` allocates the LVGL
+  draw buffers from non-cacheable memory, so no cache maintenance is needed.
+- :kconfig:option:`CONFIG_LV_Z_CODE_IN_RAM` runs the LVGL code from RAM.
+
+When buffers shared with the GPU or LCDIF are placed in the XSPI1 PSRAM,
+:kconfig:option:`CONFIG_SOC_IMXRT7XX_XSPI1_CACHE_DISABLE` keeps the XSPI1
+cache off.
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/modules/lvgl/demos
+   :board: mimxrt700_evk/mimxrt798s/cm33_cpu0/extmem
+   :shield: rk055hdmipi4ma0
+   :goals: build flash
+   :gen-args: -DVGLITE_OS=zephyr -DVGLITE_PLATFORM=rt700
+              -DCONFIG_VGLITE=y -DCONFIG_LV_USE_DRAW_VG_LITE=y
+              -DCONFIG_LV_Z_DEMO_BENCHMARK=y
+
 SEGGER RTT Logging
 ==================
 
