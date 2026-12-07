@@ -84,9 +84,11 @@ FOR_EACH(DISPLAY_NODE_CLASS_ASSERT, (), LV_DISPLAYS_IDX_LIST)
 	ROUND_UP(DISPLAY_WIDTH(n), 8))                                                             \
 	+ 8)
 #else
+/* Row size in bytes, padded to the LVGL draw buffer stride alignment. */
+#define BUFFER_STRIDE(n)                                                                           \
+	ROUND_UP((BUFFER_BITS_PER_PIXEL * DISPLAY_WIDTH(n)) / 8, LV_DRAW_BUF_STRIDE_ALIGN)
 #define BUFFER_SIZE(n)                                                                             \
-	(BUFFER_BITS_PER_PIXEL *                                                                   \
-	 ((CONFIG_LV_Z_VDB_SIZE * DISPLAY_WIDTH(n) * DISPLAY_HEIGHT(n)) / 100) / 8)
+	((CONFIG_LV_Z_VDB_SIZE * BUFFER_STRIDE(n) * DISPLAY_HEIGHT(n)) / 100)
 #endif /* IS_MONOCHROME_DISPLAY */
 
 static uint32_t disp_buf_size[DT_ZEPHYR_DISPLAYS_COUNT] = {0};
