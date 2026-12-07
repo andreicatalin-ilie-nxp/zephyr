@@ -64,6 +64,14 @@ config LV_Z_MEMORY_POOL_ZEPHYR_REGION_NAME
 	help
 	  Name of the Zephyr memory-region where LVGL memory pool is placed.
 
+config LV_Z_LARGE_CONST_IN_RAM
+	bool "Place LVGL large constant data in RAM"
+	help
+	  Put data marked with LV_ATTRIBUTE_LARGE_CONST, such as font glyph
+	  bitmaps and images, into the .data section, so it is copied to RAM
+	  at boot. Use it when a GPU or DMA engine must not read this data
+	  from XIP flash.
+
 config LV_Z_VDB_SIZE
 	int "Rendering buffer size"
 	default 100 if LV_Z_FULL_REFRESH

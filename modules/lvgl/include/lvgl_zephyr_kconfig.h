@@ -12,6 +12,10 @@
 /* Provide definition to align LVGL buffers */
 #define LV_ATTRIBUTE_MEM_ALIGN __aligned(CONFIG_LV_Z_ATTRIBUTE_MEM_ALIGN_SIZE)
 
+#ifdef CONFIG_LV_Z_LARGE_CONST_IN_RAM
+#define LV_ATTRIBUTE_LARGE_CONST Z_GENERIC_SECTION(.data.lvgl_large_const)
+#endif /* CONFIG_LV_Z_LARGE_CONST_IN_RAM */
+
 #define LV_COLOR_16_SWAP_DISABLE_WARNING 1
 #ifdef CONFIG_LV_COLOR_16_SWAP
 #define LV_COLOR_16_SWAP 1
