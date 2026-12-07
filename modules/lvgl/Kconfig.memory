@@ -82,6 +82,14 @@ config LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE
 	  with a GPU then need no cache maintenance. When the pool is full,
 	  buffers are allocated from the LVGL heap. 0 disables the pool.
 
+config LV_Z_CODE_IN_RAM
+	bool "Run the LVGL library code from RAM"
+	depends on ARCH_HAS_CODE_DATA_RELOCATION
+	select CODE_DATA_RELOCATION
+	help
+	  Relocate the .text of the LVGL library to RAM, so it does not
+	  execute from XIP flash.
+
 config LV_Z_VDB_SIZE
 	int "Rendering buffer size"
 	default 100 if LV_Z_FULL_REFRESH

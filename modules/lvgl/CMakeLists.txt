@@ -82,6 +82,10 @@ if(CONFIG_LVGL)
   zephyr_library_sources_ifdef(CONFIG_LV_Z_ENCODER_INPUT input/lvgl_encoder_input.c)
   zephyr_library_sources_ifdef(CONFIG_LV_Z_KEYPAD_INPUT input/lvgl_keypad_input.c)
 
+  if(CONFIG_LV_Z_CODE_IN_RAM)
+    zephyr_code_relocate(LIBRARY ${ZEPHYR_CURRENT_LIBRARY} LOCATION RAM_TEXT)
+  endif()
+
   zephyr_library_link_libraries(LVGL)
   target_link_libraries(LVGL INTERFACE zephyr_interface)
 
