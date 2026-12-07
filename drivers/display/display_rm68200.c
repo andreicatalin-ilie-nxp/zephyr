@@ -91,8 +91,29 @@ static int rm68200_dcs_write(const struct device *dev, uint8_t cmd, uint8_t *buf
 				 uint8_t len)
 {
 	const struct rm68200_config *config = dev->config;
+	/* Send DCS commands in low power mode */
+	struct mipi_dsi_msg msg = {
+		.cmd = cmd,
+		.tx_buf = buf,
+		.tx_len = len,
+		.flags = MIPI_DSI_MSG_USE_LPM,
+	};
 
-	return mipi_dsi_dcs_write(config->mipi_dsi, config->channel, cmd, buf, len);
+	switch (len) {
+	case 0U:
+		msg.type = MIPI_DSI_DCS_SHORT_WRITE;
+		break;
+
+	case 1U:
+		msg.type = MIPI_DSI_DCS_SHORT_WRITE_PARAM;
+		break;
+
+	default:
+		msg.type = MIPI_DSI_DCS_LONG_WRITE;
+		break;
+	}
+
+	return mipi_dsi_transfer(config->mipi_dsi, config->channel, &msg);
 }
 
 static int rm68200_write(const struct device *dev, const uint16_t x,
