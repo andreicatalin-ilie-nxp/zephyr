@@ -1,5 +1,5 @@
 /*
- * Copyright 2024,2025 NXP
+ * Copyright 2024-2026 NXP
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -59,6 +59,11 @@ void __weak imxrt_pre_init_display_interface(void)
 
 	CLOCK_AttachClk(kAUDIO_PLL_PFD2_to_MIPI_DSI_HOST_PHY);
 	CLOCK_SetClkDiv(kCLOCK_DivDphyClk, 1);
+
+#if DT_HAS_COMPAT_STATUS_OKAY(nxp_dcnano_lcdif)
+	/* Raise LCDIF read priority on the MEDIA NIC to avoid underflow */
+	NIC_MEDIA1->ASIB[7].READ_QOS = NIC_READ_QOS_READ_QOS(1);
+#endif
 }
 
 void __weak imxrt_post_init_display_interface(void)

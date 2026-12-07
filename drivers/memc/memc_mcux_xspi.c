@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 NXP
+ * Copyright 2025-2026 NXP
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -17,10 +17,13 @@ LOG_MODULE_REGISTER(memc_mcux_xspi, CONFIG_MEMC_LOG_LEVEL);
 
 #define MEMC_XSPI_TARGET_GROUP_COUNT 2
 #define MEMC_XSPI_SFP_FRAD_COUNT     8
+#define MEMC_XSPI_AHB_BUF_TOTAL_SIZE 4096U
 
 struct memc_mcux_xspi_config {
 	const struct pinctrl_dev_config *pincfg;
 	xspi_config_t xspi_config;
+	const uint16_t *ahb_buf_cfg;
+	uint8_t ahb_buf_cfg_len;
 	xspi_sfp_mdad_config_t mdad_configs;
 	bool mdad_valid;
 	xspi_sfp_frad_config_t frad_configs;
@@ -116,6 +119,8 @@ static int memc_mcux_xspi_init(const struct device *dev)
 	const struct pinctrl_dev_config *pincfg = memc_xspi_config->pincfg;
 	xspi_config_t config = memc_xspi_config->xspi_config;
 	XSPI_Type *base = ((struct memc_mcux_xspi_data *)dev->data)->base;
+	const uint16_t *buf_cfg = memc_xspi_config->ahb_buf_cfg;
+	uint32_t buf_total = 0U;
 	int ret;
 
 	if ((memc_xspi_is_running_xip(dev)) && (!IS_ENABLED(CONFIG_MEMC_MCUX_XSPI_INIT_XIP))) {
@@ -133,17 +138,30 @@ static int memc_mcux_xspi_init(const struct device *dev)
 	config.ptrAhbAccessConfig->ahbSplitSize = kXSPI_AhbSplitSizeDisabled;
 
 	for (uint8_t i = 0U; i < XSPI_BUFCR_COUNT; i++) {
-		config.ptrAhbAccessConfig->buffer[i].masterId = i;
+		if (memc_xspi_config->ahb_buf_cfg_len != 0U) {
+			config.ptrAhbAccessConfig->buffer[i].masterId = buf_cfg[2U * i];
+			config.ptrAhbAccessConfig->buffer[i].bufferSize = buf_cfg[2U * i + 1U] / 8U;
+			buf_total += buf_cfg[2U * i + 1U];
+		} else {
+			config.ptrAhbAccessConfig->buffer[i].masterId = i;
+			config.ptrAhbAccessConfig->buffer[i].bufferSize = 0x80U;
+		}
 		if (i == (XSPI_BUFCR_COUNT - 1U)) {
 			config.ptrAhbAccessConfig->buffer[i].enaPri.enableAllMaster = true;
 		} else {
 			config.ptrAhbAccessConfig->buffer[i].enaPri.enablePriority = false;
 		}
-		config.ptrAhbAccessConfig->buffer[i].bufferSize = 0x80U;
 		config.ptrAhbAccessConfig->buffer[i].ptrSubBuffer0Config = NULL;
 		config.ptrAhbAccessConfig->buffer[i].ptrSubBuffer1Config = NULL;
 		config.ptrAhbAccessConfig->buffer[i].ptrSubBuffer2Config = NULL;
 		config.ptrAhbAccessConfig->buffer[i].ptrSubBuffer3Config = NULL;
+	}
+
+	if ((memc_xspi_config->ahb_buf_cfg_len != 0U) &&
+	    (buf_total != MEMC_XSPI_AHB_BUF_TOTAL_SIZE)) {
+		LOG_ERR("AHB buffer sizes add up to %u, expected %u", buf_total,
+			MEMC_XSPI_AHB_BUF_TOTAL_SIZE);
+		return -EINVAL;
 	}
 
 	if (memc_xspi_config->mdad_valid) {
@@ -212,9 +230,17 @@ static int memc_mcux_xspi_init(const struct device *dev)
 		}))
 
 #define MCUX_XSPI_INIT(n)	\
+	BUILD_ASSERT((DT_INST_PROP_LEN_OR(n, ahb_buffer_config, 0) == 0) ||	\
+		     (DT_INST_PROP_LEN_OR(n, ahb_buffer_config, 0) ==	\
+		      (2 * XSPI_BUFCR_COUNT)),	\
+		     "ahb-buffer-config needs one <master_id size> pair per buffer");	\
 	PINCTRL_DT_INST_DEFINE(n);	\
+	static const uint16_t memc_mcux_xspi_ahb_buf_cfg_##n[] =	\
+		DT_INST_PROP_OR(n, ahb_buffer_config, {0});	\
 	static const struct memc_mcux_xspi_config memc_mcux_xspi_config_##n = {	\
 		.pincfg = PINCTRL_DT_INST_DEV_CONFIG_GET(n),	\
+		.ahb_buf_cfg = memc_mcux_xspi_ahb_buf_cfg_##n,	\
+		.ahb_buf_cfg_len = DT_INST_PROP_LEN_OR(n, ahb_buffer_config, 0),	\
 		.xspi_config = {	\
 			.byteOrder = DT_INST_PROP(n, byte_order),	\
 			.enableDoze = false,	\

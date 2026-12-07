@@ -1,4 +1,4 @@
-# Copyright 2024-2025 NXP
+# Copyright 2024-2026 NXP
 # SPDX-License-Identifier: Apache-2.0
 
 description: NXP XSPI controller
@@ -33,6 +33,15 @@ properties:
   ahb-prefetch:
     type: boolean
     description: Enable AHB read prefetch feature.
+
+  ahb-buffer-config:
+    type: array
+    description: |
+      AHB RX buffer configuration, one <master_id size> pair per buffer,
+      in buffer order. size is in bytes and a multiple of 8, and the sizes
+      of all buffers must add up to 4096. The last buffer is shared by all
+      masters. If not set, each buffer is 1024 bytes and buffer N is
+      assigned to master N.
 
 child-binding:
   description: NXP XSPI MDAD/FRAD configurations
