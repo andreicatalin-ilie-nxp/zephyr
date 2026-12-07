@@ -1,4 +1,4 @@
-# Copyright 2023 NXP
+# Copyright 2023,2026 NXP
 # SPDX-License-Identifier: Apache-2.0
 
 if SHIELD_RK055HDMIPI4M
@@ -11,6 +11,8 @@ config MIPI_DSI
 	default y
 
 endif # DISPLAY
+
+orsource "boards/*.defconfig"
 
 if LVGL
 

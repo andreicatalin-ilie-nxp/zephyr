@@ -1,0 +1,32 @@
+/*
+ * Copyright 2026 NXP
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+&zephyr_lcdif {
+	compatible = "nxp,dcnano-lcdif";
+	version = "DC8000";
+
+	/* Secondary RAM space for large frame buffer(s). */
+	ext-ram = <&psram2>;
+
+	display-timings {
+		clock-frequency = <29333333>;
+	};
+};
+
+&psram2 {
+	/* Frame buffer accessed by LCDIF DMA; keep it out of the CPU cache. */
+	zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>;
+};
+
+&xspi2 {
+	/* Dedicated 2 KB AHB buffer for the LCDIF (master 0x1D) */
+	ahb-buffer-config = <0x1d 2048 0xff 0 0xff 0 0 2048>;
+};
+
+&zephyr_mipi_dsi {
+	/* DPHY clock source is limited to 599.04 MHz on RT700, about 28 fps */
+	phy-clock = <396000000>;
+};
