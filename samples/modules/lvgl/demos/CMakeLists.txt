@@ -82,6 +82,28 @@ target_sources_ifdef(CONFIG_LV_USE_DEMO_BENCHMARK app PRIVATE
     ${LVGL_DIR}/demos/benchmark/lv_demo_benchmark.c
 )
 
+if(CONFIG_LV_FONT_USE_CUSTOM_INCLUDE)
+  zephyr_include_directories(include)
+endif()
+
+if(CONFIG_LV_Z_LARGE_CONST_IN_RAM AND CONFIG_CODE_DATA_RELOCATION)
+  if(CONFIG_LV_USE_DEMO_BENCHMARK)
+    zephyr_code_relocate(FILES
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_12_aligned.c
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_14_aligned.c
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_16_aligned.c
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_18_aligned.c
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_20_aligned.c
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_24_aligned.c
+      ${LVGL_DIR}/demos/benchmark/assets/lv_font_benchmark_montserrat_26_aligned.c
+      LOCATION RAM_RODATA)
+  endif()
+  if(CONFIG_LV_USE_DEMO_WIDGETS)
+    zephyr_code_relocate(FILES ${LVGL_DIR}/demos/widgets/assets/img_demo_widgets_needle.c
+      LOCATION RAM_RODATA)
+  endif()
+endif()
+
 target_sources_ifdef(CONFIG_LV_USE_DEMO_STRESS app PRIVATE
     ${LVGL_DIR}/demos/stress/lv_demo_stress.c
 )
