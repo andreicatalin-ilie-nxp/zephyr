@@ -400,8 +400,9 @@ void board_early_init_hook(void)
 
 #if (DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(ostimer0)) || \
 		DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(ostimer1)))
-	CLOCK_AttachClk(kLPOSC_to_OSTIMER);
-	CLOCK_SetClkDiv(kCLOCK_DivOstimerClk, 1U);
+	/* SYSXTAL / 24 gives an exact 1 MHz OS timer; LPOSC is only nominally 1 MHz. */
+	CLOCK_AttachClk(kOSC_CLK_to_OSTIMER);
+	CLOCK_SetClkDiv(kCLOCK_DivOstimerClk, 24U);
 #endif
 
 #if DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(irtc_wake))
