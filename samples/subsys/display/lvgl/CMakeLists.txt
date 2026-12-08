@@ -7,3 +7,6 @@ project(lvgl)
 
 FILE(GLOB app_sources src/*.c)
 target_sources(app PRIVATE ${app_sources})
+
+# Optional board specific build settings
+include(${CMAKE_CURRENT_SOURCE_DIR}/boards/${NORMALIZED_BOARD_TARGET}.cmake OPTIONAL)
