@@ -65,6 +65,24 @@
 	};
 
 	/*
+	 * GPIO mapping of the NXP MIPI display connector, as used by the
+	 * MIPI display shields. The panel control lines are routed through
+	 * the PCAL6524 I/O expander; the touch I2C bus is LPI2C1.
+	 */
+	nxp_mipi_connector: mipi-connector {
+		compatible = "gpio-nexus";
+		#gpio-cells = <2>;
+		gpio-map-mask = <0xffffffff 0xffffffc0>;
+		gpio-map-pass-thru = <0 0x3f>;
+		gpio-map = <0 0 &gpio_exp0 2 0>,	/* Pin 1, LEDK (P0_2) */
+			   <21 0 &gpio_exp0 3 0>,	/* Pin 21, RESET (P0_3) */
+			   <28 0 &gpio_exp0 12 0>,	/* Pin 28, CTP_RST (P1_4) */
+			   <29 0 &gpio_exp0 19 0>,	/* Pin 29, CTP_INT (P2_3) */
+			   <32 0 &gpio_exp0 11 0>,	/* Pin 32, PWR_EN (P1_3) */
+			   <34 0 &gpio_exp0 2 0>;	/* Pin 34, BL_PWM (P0_2) */
+	};
+
+	/*
 	 * Winbond W959D8NFYA5 256Mb HyperRAM on FlexSPI2 port A, configured
 	 * by the boot ROM through the external memory configuration data
 	 * (XMCD) block. A second HyperRAM on port B is not configured, as
@@ -205,6 +223,24 @@ arduino_i2c: &lpi2c1 {
 	pinctrl-0 = <&pinmux_lpi2c1>;
 	pinctrl-names = "default";
 	status = "okay";
+};
+
+/* LPI2C1 also carries the touch controller of the MIPI display connector */
+nxp_mipi_i2c: &lpi2c1 {};
+
+/*
+ * The eLCDIF only feeds the MIPI DSI host on this board: no parallel LCD pins are
+ * routed, and the panel reset, power and backlight lines are on the PCAL6524
+ * expander. The driver still applies the default pinctrl state, so give it an
+ * empty pin group.
+ */
+zephyr_lcdif: &lcdif {
+	pinctrl-0 = <&pinmux_lcdif>;
+	pinctrl-names = "default";
+};
+
+zephyr_mipi_dsi: &mipi_dsi {
+	dphy-ref-frequency = <DT_FREQ_M(24)>;
 };
 
 /* LPI2C4 serves the PCAL6524 I/O expander and the WM8962 codec */

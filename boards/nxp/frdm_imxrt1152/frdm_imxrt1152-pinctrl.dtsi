@@ -61,6 +61,9 @@
 		};
 	};
 
+	/* eLCDIF output goes to the MIPI DSI host only: no pins */
+	pinmux_lcdif: pinmux_lcdif {};
+
 	pinmux_lpi2c4: pinmux_lpi2c4 {
 		group0 {
 			pinmux = <&iomuxc_gpio_disp_b2_12_lpi2c4_scl>,
