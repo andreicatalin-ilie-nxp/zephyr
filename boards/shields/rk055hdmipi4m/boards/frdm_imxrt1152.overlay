@@ -1,0 +1,22 @@
+/*
+ * Copyright 2026 NXP
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+&zephyr_lcdif {
+	data-bus-width = "24-bit";
+
+	/*
+	 * The frame buffers live in the HyperRAM, so refresh at about 28 Hz
+	 * to limit the scan-out bandwidth: SYS_PLL2 528 MHz / 19 = 27.79 MHz.
+	 */
+	display-timings {
+		clock-frequency = <28000000>;
+	};
+};
+
+&zephyr_mipi_dsi {
+	/* At least pixel clock * 24 bpp / 2 lanes, with some margin */
+	phy-clock = <375000000>;
+};
