@@ -1,0 +1,29 @@
+/*
+ * Copyright 2026 NXP
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
+
+&gpu {
+	status = "okay";
+};
+
+/ {
+	soc {
+		/*
+		 * Uncached 128 KB window at the top of OCRAM1 for the LVGL draw
+		 * buffer pool (CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION).
+		 * The code and rodata relocated to OCRAM1 end below it. The MPU
+		 * region of zephyr,memory-attr comes after the static OCRAM1 region
+		 * of the SoC, so its attributes apply to this window.
+		 */
+		ocram1_nc: memory@202a0000 {
+			compatible = "zephyr,memory-region", "mmio-sram";
+			reg = <0x202a0000 DT_SIZE_K(128)>;
+			zephyr,memory-region = "OCRAM1_NC";
+			zephyr,memory-attr = <( DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE) )>;
+		};
+	};
+};
