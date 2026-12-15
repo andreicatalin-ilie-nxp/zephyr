@@ -82,6 +82,26 @@ config LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE
 	  with a GPU then need no cache maintenance. When the pool is full,
 	  buffers are allocated from the LVGL heap. 0 disables the pool.
 
+config LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION
+	bool "Place the draw buffer pool in a Zephyr memory-region"
+	depends on LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE != 0
+	help
+	  Place the non-cacheable draw buffer pool in a section,
+	  automatically created from a 'zephyr,memory-region' compatible
+	  node, whose name is specified in
+	  LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION_NAME, instead of the
+	  __nocache section. The region must not be cached by the CPU, for
+	  example with the zephyr,memory-attr ATTR_MPU_RAM_NOCACHE. Use it
+	  to place the pool in on-chip RAM when the nocache section is in
+	  external memory.
+
+config LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION_NAME
+	string "Name of the zephyr memory-region for the draw buffer pool"
+	depends on LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION
+	help
+	  Name of the Zephyr memory-region where the LVGL draw buffer pool
+	  is placed.
+
 config LV_Z_CODE_IN_RAM
 	bool "Run the LVGL library code from RAM"
 	depends on ARCH_HAS_CODE_DATA_RELOCATION

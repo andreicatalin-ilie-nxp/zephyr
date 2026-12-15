@@ -32,7 +32,14 @@ struct lvgl_disp_data disp_data[DT_ZEPHYR_DISPLAYS_COUNT] = {{
 }};
 
 #if CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE > 0
-static uint8_t __nocache __aligned(LV_DRAW_BUF_ALIGN)
+#ifdef CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION
+#define NOCACHE_POOL_ATTRIBUTES                                                            \
+	__attribute__((section(CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_ZEPHYR_REGION_NAME)))
+#else
+#define NOCACHE_POOL_ATTRIBUTES __nocache
+#endif
+
+static uint8_t NOCACHE_POOL_ATTRIBUTES __aligned(LV_DRAW_BUF_ALIGN)
 	lvgl_nocache_pool[CONFIG_LV_Z_DRAW_BUF_NOCACHE_POOL_SIZE];
 static struct k_heap lvgl_nocache_heap;
 
@@ -42,8 +49,13 @@ static void *lvgl_nocache_buf_malloc(size_t size, lv_color_format_t color_format
 
 	ARG_UNUSED(color_format);
 
-	/* Pool full: fall back to the LVGL heap, like the default handler. */
-	return (buf != NULL) ? buf : lv_malloc(size + LV_DRAW_BUF_ALIGN - 1);
+	if (buf == NULL) {
+		/* Pool full: fall back to the LVGL heap, like the default handler. */
+		LOG_DBG("Draw buffer pool full, %zu B from the LVGL heap", size);
+		return lv_malloc(size + LV_DRAW_BUF_ALIGN - 1);
+	}
+
+	return buf;
 }
 
 static void lvgl_nocache_buf_free(void *buf)
